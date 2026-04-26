@@ -70,6 +70,39 @@ The `Sidekick` class builds a LangGraph workflow with three main nodes:
 
 If the evaluator decides the success criteria are not met, the graph loops back to the worker with feedback. If the criteria are met, or if more user input is needed, the graph ends and returns the conversation to the Gradio UI.
 
+```mermaid
+flowchart TD
+    A[User enters request and success criteria] --> B[Gradio process_message]
+    B --> C[Sidekick.run_superstep]
+    C --> D[Create LangGraph state]
+    D --> E[Worker LLM]
+
+    E --> F{Tool calls?}
+    F -- Yes --> G[ToolNode runs tools]
+    G --> E
+    F -- No --> H[Evaluator LLM]
+
+    H --> I{Success criteria met?}
+    I -- Yes --> K[Return answer to chat]
+    I -- No --> J{Need user input?}
+    J -- Yes --> K
+    J -- No --> L[Add evaluator feedback]
+    L --> E
+
+    K --> M[Update Gradio chatbot]
+```
+
+## Logic Flow
+
+1. The user sends a request and optional success criteria from the Gradio UI.
+2. `run_superstep()` creates the LangGraph state with the user message, success criteria, and status flags.
+3. The worker model decides whether it can answer directly or needs to call tools.
+4. If tools are needed, `ToolNode` runs browser, search, file, Python, or Wikipedia tools, then returns control to the worker.
+5. When the worker produces an answer, the evaluator model checks it against the success criteria.
+6. If the answer passes, the response is shown in the chat.
+7. If the answer does not pass, evaluator feedback is added and the worker tries again.
+8. If the evaluator thinks more information is needed from the user, the graph stops and returns that request to the chat.
+
 ## Example Prompts
 
 ```text
